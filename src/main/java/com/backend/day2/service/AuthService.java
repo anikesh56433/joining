@@ -47,12 +47,21 @@ public class AuthService {
         user.setRole(request.getRole() != null ? request.getRole() : Role.USER);
 
         User savedUser = userRepository.save(user);
+        userRepository.flush(); // Ensure user is written to database immediately
+        
+        log.info("User saved to database with id: {} and username: {}", savedUser.getId(), savedUser.getUsername());
 
-        // Authenticate the user immediately after signup
-        Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword()));
+        // Create UserPrincipal for the newly created user
+        UserPrincipal userPrincipal = UserPrincipal.create(savedUser);
 
+        // Create Authentication object manually (since we just created the user)
+        Authentication authentication = new UsernamePasswordAuthenticationToken(
+                userPrincipal, null, userPrincipal.getAuthorities());
+
+        // Set authentication in security context
         SecurityContextHolder.getContext().setAuthentication(authentication);
+
+        // Generate JWT token
         String jwt = jwtUtils.generateJwtToken(authentication);
 
         log.info("User signed up and authenticated successfully: {}", savedUser.getUsername());
